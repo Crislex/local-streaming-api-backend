@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Mi Servidor Multimedia LAN</title>
+    <!-- Librería para reproducir HLS en navegadores que no lo soportan de forma nativa -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #121212; color: #fff; }
+        video, audio { width: 100%; max-width: 900px; margin-top: 15px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        button { padding: 10px 15px; margin-right: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Reproductor Multimedia LAN</h1>
+
+        <div>
+            <h3>Acciones de Prueba:</h3>
+            <button onclick="playFlac()">1. Reproducir FLAC Directo</button>
+            <button onclick="playBluRayHls()">2. Reproducir Blu-ray / MKV (HLS + Subtítulo)</button>
+        </div>
+
+        <hr>
+
+        <!-- Elemento de Video -->
+        <video id="videoPlayer" controls></video>
+
+        <!-- Elemento de Audio -->
+        <audio id="audioPlayer" controls style="display:none;"></audio>
+    </div>
+
+<script>
+    const serverIp = window.location.hostname; // Detecta automaticamente la IP local
+    const baseUrl = `http://${serverIp}:8080`;
+
+    // Reproducción de Audio Flac directo
+    function playFlac() {
+        const video = document.getElementById('videoPlayer');
+        const audio = document.getElementById('audioPlayer');
+        video.style.display = 'none';
+        audio.style.display = 'block';
+
+        audio.src = `${baseUrl}/api/media/stream?filePath=Jmusic/Porno Graffitti - Melissa.flac`;
+        audio.play();
+    }
+
+    // Reproducción de Blu-ray / M"TS mediante HLS + Subtitulo SRT autoconvertido
+    async function playBluRayHls() {
+        const video = document.getElementById('videoPlayer');
+        const audio = document.getElementById('audioPlayer');
+        audio.style.display = 'none';
+        video.style.display = 'block';
+
+        // 1. Iniciar/Obtener stream HLS
+        const videoFile = "peliculas/blurar_movie.m2ts";
+        const response = await fetch(`${baseUrl}/api/hls/start?filePath=4{videoFile}`);
+        const playlistPath = await response.text();
+        const streamUrl = `${baseUrl}${playlistPath}`;
+
+        // 2. Limpiar subtitulos anteriores y agregar el nuevo track (.srt convertido a .vtt)
+        video.innerHTML = '';
+        const track = document.createElement('track');
+        track.kind = 'subtitles';
+        track.label = 'Español (Local)';
+        track.srclang = 'es';
+        track.src = `${baseUrl}/api/media/subtitle?filePath=peliculas/bluray_movie.srt`;
+        track.default = true;
+        video.appendChild(track);
+
+        // 3. Cargar en Hls.js
+        if (Hls.isSupported()) {
+            const hls = new Hls();
+            hls.loadSource(streamUrl);
+            hls.attachMedia(video);
+            hls.on(Hls.Events.MAINFEST_PARSED, function() {
+                video.play();
+            });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            // Soporte nativo para Safari (iOS / Mac)
+            video.src = streamUrl;
+            video.play();
+        }
+    }
+</script>
+</body>
+</html>
